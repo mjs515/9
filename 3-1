@@ -1,0 +1,439 @@
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <ctype.h>
+#include <stdint.h>
+
+#include "matrixfunc.h"
+
+
+// Чтение строки с клавиатуры
+int read_line(char *buffer, size_t size)
+{
+    if (fgets(buffer, size, stdin) == NULL)
+    {
+        return 0;
+    }
+
+    if (strchr(buffer, '\n') == NULL)
+    {
+        int ch;
+
+        while ((ch = getchar()) != '\n' && ch != EOF)
+        {
+        }
+
+        return -1;
+    }
+
+    return 1;
+}
+
+
+// Проверка, что после числа остались только пробелы
+int only_spaces(const char *p)
+{
+    while (*p != '\0')
+    {
+        if (!isspace((unsigned char)*p))
+            return 0;
+
+        p++;
+    }
+
+    return 1;
+}
+
+
+// Ввод положительного целого числа
+int read_size(size_t *value)
+{
+    char buffer[128];
+    char *end;
+
+    while (1)
+    {
+        int status = read_line(buffer, sizeof(buffer));
+
+        if (status == 0)
+            return 0;
+
+        if (status < 0)
+        {
+            printf("Слишком длинный ввод. Повторите: ");
+            continue;
+        }
+
+        char *start = buffer;
+
+        while (isspace((unsigned char)*start))
+            start++;
+
+        if (*start == '-')
+        {
+            printf("Введите положительное число: ");
+            continue;
+        }
+
+        errno = 0;
+        unsigned long long number = strtoull(start, &end, 10);
+
+        if (end == start || errno == ERANGE ||
+            !only_spaces(end))
+        {
+            printf("Ошибка! Введите целое число: ");
+            continue;
+        }
+
+        if (number == 0 || number > SIZE_MAX)
+        {
+            printf("Число вне допустимого диапазона: ");
+            continue;
+        }
+
+        *value = (size_t)number;
+
+        return 1;
+    }
+}
+
+
+// Ввод вещественного числа
+int read_double(double *value)
+{
+    char buffer[128];
+    char *end;
+
+    while (1)
+    {
+        int status = read_line(buffer, sizeof(buffer));
+
+        if (status == 0)
+            return 0;
+
+        if (status < 0)
+        {
+            printf("Слишком длинный ввод. Повторите: ");
+            continue;
+        }
+
+        errno = 0;
+        double number = strtod(buffer, &end);
+
+        if (end == buffer || errno == ERANGE ||
+            !only_spaces(end))
+        {
+            printf("Ошибка! Введите число: ");
+            continue;
+        }
+
+        *value = number;
+
+        return 1;
+    }
+}
+
+
+// Вывод матрицы и адресов элементов
+void print_matrix(const double *mat, size_t rows, size_t cols)
+{
+    printf("\nМатрица:\n");
+
+    for (size_t i = 0; i < rows; i++)
+    {
+        for (size_t j = 0; j < cols; j++)
+        {
+            const double *element = mat + i * cols + j;
+
+            printf("%8.2f ", *element);
+        }
+
+        printf("\n");
+    }
+
+    printf("\nЗначения и адреса элементов:\n");
+
+    for (size_t i = 0; i < rows; i++)
+    {
+        for (size_t j = 0; j < cols; j++)
+        {
+            const double *element = mat + i * cols + j;
+
+            printf("mat[%zu][%zu] = %8.2f | Адрес: %p\n",
+                   i, j, *element, (const void *)element);
+        }
+    }
+}
+
+
+// Главная функция
+int main(void)
+{
+    size_t rows, cols;
+    double *mat = NULL;
+
+    printf("Практическая работа №9\n");
+    printf("Многомерные массивы\n");
+    printf("Вариант №8\n");
+
+    // Ввод размеров матрицы
+    printf("\nВведите количество строк: ");
+
+    if (!read_size(&rows))
+        return 0;
+
+    printf("Введите количество столбцов: ");
+
+    if (!read_size(&cols))
+        return 0;
+
+    // Проверка переполнения
+    if (rows > SIZE_MAX / cols ||
+        rows * cols > SIZE_MAX / sizeof(double))
+    {
+        printf("Ошибка: слишком большая матрица!\n");
+        return 1;
+    }
+
+    // Выделение памяти
+    mat = malloc(rows * cols * sizeof(double));
+
+    if (mat == NULL)
+    {
+        printf("Ошибка выделения памяти!\n");
+        return 1;
+    }
+
+    // Заполнение матрицы
+    printf("\nЗаполните матрицу:\n");
+
+    for (size_t i = 0; i < rows; i++)
+    {
+        for (size_t j = 0; j < cols; j++)
+        {
+            printf("Элемент [%zu][%zu]: ", i, j);
+
+            if (!read_double(mat + i * cols + j))
+            {
+                free(mat);
+                return 0;
+            }
+        }
+    }
+
+    // Главное меню
+    while (1)
+    {
+        printf("\n========== МЕНЮ ==========\n");
+        printf("a - Изменить размер матрицы\n");
+        printf("b - Заполнить матрицу\n");
+        printf("c - Вывести матрицу и адреса элементов\n");
+        printf("d - Найти минимальный элемент (№2)\n");
+        printf("e - Подсчитать элементы в диапазоне k-m (№18)\n");
+        printf("f - Сумма элементов строк в диапазоне k-m (№28)\n");
+        printf("g - Выход\n");
+
+        printf("Выберите пункт: ");
+
+        char choice[128];
+
+        int status = read_line(choice, sizeof(choice));
+
+        if (status == 0)
+            break;
+
+        if (status < 0)
+        {
+            printf("Некорректный ввод!\n");
+            continue;
+        }
+
+        // Удаление символов переноса строки
+        choice[strcspn(choice, "\r\n")] = '\0';
+
+        // Удаление пробелов в начале
+        char *selected = choice;
+
+        while (isspace((unsigned char)*selected))
+            selected++;
+
+        // Проверка правильности выбора
+        if (selected[0] == '\0' || selected[1] != '\0')
+        {
+            printf("Некорректный ввод!\n");
+            continue;
+        }
+
+        switch (selected[0])
+        {
+            // Изменение размера матрицы
+            case 'a':
+            {
+                size_t new_rows, new_cols;
+
+                printf("Введите количество строк: ");
+
+                if (!read_size(&new_rows))
+                {
+                    free(mat);
+                    return 0;
+                }
+
+                printf("Введите количество столбцов: ");
+
+                if (!read_size(&new_cols))
+                {
+                    free(mat);
+                    return 0;
+                }
+
+                if (new_rows > SIZE_MAX / new_cols ||
+                    new_rows * new_cols > SIZE_MAX / sizeof(double))
+                {
+                    printf("Слишком большая матрица!\n");
+                    break;
+                }
+
+                double *new_mat = calloc(
+                    new_rows * new_cols, sizeof(double)
+                );
+
+                if (new_mat == NULL)
+                {
+                    printf("Ошибка выделения памяти!\n");
+                    break;
+                }
+
+                free(mat);
+
+                mat = new_mat;
+                rows = new_rows;
+                cols = new_cols;
+
+                printf("Размер матрицы успешно изменён!\n");
+                break;
+            }
+
+            // Повторное заполнение матрицы
+            case 'b':
+            {
+                printf("\nЗаполнение матрицы:\n");
+
+                for (size_t i = 0; i < rows; i++)
+                {
+                    for (size_t j = 0; j < cols; j++)
+                    {
+                        printf("Элемент [%zu][%zu]: ", i, j);
+
+                        if (!read_double(mat + i * cols + j))
+                        {
+                            free(mat);
+                            return 0;
+                        }
+                    }
+                }
+
+                printf("Матрица успешно заполнена!\n");
+                break;
+            }
+
+            // Вывод матрицы
+            case 'c':
+                print_matrix(mat, rows, cols);
+                break;
+
+            // Функция №2
+            case 'd':
+            {
+                double result = matrix_min(mat, rows, cols);
+
+                printf("\nМинимальный элемент матрицы: %.2f\n",
+                       result);
+                break;
+            }
+
+            // Функция №18
+            case 'e':
+            {
+                double k, m;
+
+                printf("Введите начало диапазона k: ");
+
+                if (!read_double(&k))
+                {
+                    free(mat);
+                    return 0;
+                }
+
+                printf("Введите конец диапазона m: ");
+
+                if (!read_double(&m))
+                {
+                    free(mat);
+                    return 0;
+                }
+
+                size_t result = matrix_count_range(
+                    mat, rows, cols, k, m
+                );
+
+                printf("Количество элементов в диапазоне: %zu\n",
+                       result);
+                break;
+            }
+
+            // Функция №28
+            case 'f':
+            {
+                size_t k, m;
+
+                printf("Введите первую строку (от 1 до %zu): ", rows);
+
+                if (!read_size(&k))
+                {
+                    free(mat);
+                    return 0;
+                }
+
+                printf("Введите последнюю строку (от 1 до %zu): ", rows);
+
+                if (!read_size(&m))
+                {
+                    free(mat);
+                    return 0;
+                }
+
+                if (k > rows || m > rows)
+                {
+                    printf("Ошибка! Такой строки не существует.\n");
+                    break;
+                }
+
+                double result = matrix_sum_rows(
+                    mat, rows, cols, k - 1, m - 1
+                );
+
+                printf("Сумма элементов выбранных строк: %.2f\n",
+                       result);
+                break;
+            }
+
+            // Выход
+            case 'g':
+                free(mat);
+                printf("Программа завершена.\n");
+                return 0;
+
+            default:
+                printf("Такого пункта меню нет!\n");
+        }
+    }
+
+    free(mat);
+
+    printf("\nКонец ввода. Программа завершена.\n");
+
+    return 0;
+}
